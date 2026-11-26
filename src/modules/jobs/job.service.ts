@@ -174,21 +174,31 @@ export async function listPublicJobs(filters: {
   return attachSkills(rows);
 }
 
-export async function getPublicJobById(jobId: number, teacherUserId?: number) {
+export async function getPublicJobById(
+  jobId: number,
+  teacherUserId?: number
+) {
   const params: unknown[] = [];
+
   let appliedSelect = "0 AS has_applied";
+
   if (teacherUserId) {
-    appliedSelect = `EXISTS (
-      SELECT 1 FROM applications a
-      JOIN teachers t ON t.id = a.teacher_id
-      WHERE a.job_id = j.id AND t.user_id = ?
-    ) AS has_applied`;
+    appliedSelect = `
+      EXISTS (
+        SELECT 1
+        FROM applications a
+        JOIN teachers t ON t.id = a.teacher_id
+        WHERE a.job_id = j.id AND t.user_id = ?
+      ) AS has_applied
+    `;
     params.push(teacherUserId);
   }
+
   params.push(jobId);
 
   const [rows] = await pool.query<JobRow[]>(
-    `SELECT
+    `
+    SELECT
       j.*,
       i.institution_name,
       i.institution_type,
@@ -198,16 +208,23 @@ export async function getPublicJobById(jobId: number, teacherUserId?: number) {
       i.country AS institution_country,
       i.website AS institution_website,
       i.about AS institution_about,
-      COUNT(DISTINCT a_all.id) AS applicants_count,
+
+      (
+        SELECT COUNT(*)
+        FROM applications a
+        WHERE a.job_id = j.id
+      ) AS applicants_count,
+
       0 AS shortlisted_count,
       0 AS interviews_count,
+
       ${appliedSelect}
+
     FROM jobs j
     JOIN institutions i ON i.id = j.institution_id
-    LEFT JOIN applications a_all ON a_all.job_id = j.id
     WHERE j.id = ?
-    GROUP BY j.id
-    LIMIT 1`,
+    LIMIT 1
+    `,
     params
   );
 
