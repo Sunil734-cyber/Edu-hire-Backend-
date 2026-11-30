@@ -158,15 +158,17 @@ export async function listPublicJobs(filters: {
     SELECT
       j.*,
       i.institution_name,
-      COUNT(DISTINCT a_all.id) AS applicants_count,
+      (
+        SELECT COUNT(*)
+        FROM applications a_all
+        WHERE a_all.job_id = j.id
+      ) AS applicants_count,
       0 AS shortlisted_count,
       0 AS interviews_count,
       ${appliedSelect}
     FROM jobs j
     JOIN institutions i ON i.id = j.institution_id
-    LEFT JOIN applications a_all ON a_all.job_id = j.id
     WHERE ${conditions.join(" AND ")}
-    GROUP BY j.id
     ORDER BY j.created_at DESC, j.id DESC
   `;
 
