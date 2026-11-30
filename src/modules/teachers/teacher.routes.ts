@@ -4,20 +4,29 @@ import { verifyJWT } from "../../middleware/auth";
 import { requireRole } from "../../middleware/requireRole";
 import { validateBody } from "../../middleware/validate";
 import {
+  optionalExperience,
+  optionalProfileText,
+  optionalProfileTextOnly,
+  optionalProfileUrl,
+  profileEmailSchema,
+  profilePhoneSchema,
+  requiredProfileTextOnly,
+} from "../../utils/profileValidation";
+import {
   getMyTeacherController,
   listTeachersController,
   upsertMyTeacherController,
 } from "./teacher.controller";
 
 const teacherSchema = z.object({
-  fullName: z.string().min(1),
-  designation: z.string().optional(),
-  email: z.string().email(),
-  phoneNumber: z.string().min(1),
-  highestQualification: z.string().optional(),
-  yearsOfExperience: z.string().optional(),
-  primarySubject: z.string().min(1),
-  subjects: z.array(z.string()).default([]),
+  fullName: requiredProfileTextOnly(100),
+  designation: optionalProfileTextOnly(100),
+  email: profileEmailSchema,
+  phoneNumber: profilePhoneSchema,
+  highestQualification: optionalProfileTextOnly(150),
+  yearsOfExperience: optionalExperience,
+  primarySubject: requiredProfileTextOnly(100),
+  subjects: z.array(requiredProfileTextOnly(80)).default([]),
   preferredEmploymentType: z
     .enum([
       "Full-time",
@@ -28,13 +37,13 @@ const teacherSchema = z.object({
     ])
     .default("Full-time"),
   preferredWorkMode: z.enum(["On-site", "Hybrid", "Remote"]).default("On-site"),
-  city: z.string().min(1),
-  state: z.string().optional(),
-  country: z.string().min(1),
-  availability: z.string().optional(),
-  portfolioUrl: z.string().optional(),
-  linkedinUrl: z.string().optional(),
-  bio: z.string().optional(),
+  city: requiredProfileTextOnly(100),
+  state: optionalProfileTextOnly(100),
+  country: requiredProfileTextOnly(100),
+  availability: optionalProfileText(100),
+  portfolioUrl: optionalProfileUrl,
+  linkedinUrl: optionalProfileUrl,
+  bio: optionalProfileText(2000),
   verifiedConfirmed: z.boolean().default(false),
 });
 

@@ -59,6 +59,23 @@ interface SkillRow extends RowDataPacket {
   skill_name: string;
 }
 
+export async function closeExpiredJobs(): Promise<number> {
+  const [result] = await pool.query<ResultSetHeader>(
+    "UPDATE jobs SET status = 'Closed' WHERE status = 'Open' AND deadline <= CURDATE()"
+  );
+  return result.affectedRows;
+}
+
+async function assertFutureDeadline(deadline: string): Promise<void> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT ? > CURDATE() AS is_future",
+    [deadline]
+  );
+  if (Number(rows[0]?.is_future) !== 1) {
+    throw new AppError("Application deadline must be after today", 400);
+  }
+}
+
 async function attachSkills(rows: JobRow[]) {
   if (rows.length === 0) return [];
   const jobIds = rows.map((r) => r.id);
@@ -121,6 +138,7 @@ export async function listPublicJobs(filters: {
   workMode?: string;
   teacherUserId?: number;
 }) {
+  await closeExpiredJobs();
   const conditions: string[] = ["j.status = 'Open'"];
   const params: unknown[] = [];
 
@@ -180,6 +198,7 @@ export async function getPublicJobById(
   jobId: number,
   teacherUserId?: number
 ) {
+  await closeExpiredJobs();
   const params: unknown[] = [];
 
   let appliedSelect = "0 AS has_applied";
@@ -243,6 +262,7 @@ export async function listInstitutionJobs(
   filters: { status?: string; department?: string; q?: string }
 ) {
   const institutionId = await getInstitutionIdForUser(userId);
+  await closeExpiredJobs();
   const conditions: string[] = ["j.institution_id = ?"];
   const params: unknown[] = [institutionId];
 
@@ -285,6 +305,7 @@ export async function listInstitutionJobs(
 
 export async function getInstitutionMetrics(userId: number) {
   const institutionId = await getInstitutionIdForUser(userId);
+  await closeExpiredJobs();
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT
       COUNT(DISTINCT CASE WHEN j.status = 'Open' THEN j.id END) AS openJobs,
@@ -316,6 +337,7 @@ export async function createInstitutionJob(
   userId: number,
   payload: JobPayload
 ) {
+  await assertFutureDeadline(payload.deadline);
   const institutionId = await getInstitutionIdForUser(userId);
   const conn = await pool.getConnection();
   let jobId: number;
@@ -370,6 +392,7 @@ export async function updateInstitutionJob(
   jobId: number,
   payload: JobPayload
 ) {
+  await assertFutureDeadline(payload.deadline);
   const institutionId = await getInstitutionIdForUser(userId);
   const conn = await pool.getConnection();
 
@@ -457,6 +480,20 @@ export async function duplicateInstitutionJob(userId: number, jobId: number) {
     "SELECT skill_name FROM job_skills WHERE job_id = ?",
     [jobId]
   );
+  const originalDeadline =
+    original.deadline instanceof Date
+      ? original.deadline.toISOString().split("T")[0]
+      : String(original.deadline).slice(0, 10);
+  const [deadlineRows] = await pool.query<RowDataPacket[]>(
+    `SELECT DATE_FORMAT(
+      CASE
+        WHEN ? > CURDATE() THEN ?
+        ELSE DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+      END,
+      '%Y-%m-%d'
+    ) AS deadline`,
+    [originalDeadline, originalDeadline]
+  );
 
   return createInstitutionJob(userId, {
     title: `${original.title} (Copy)`,
@@ -466,10 +503,7 @@ export async function duplicateInstitutionJob(userId: number, jobId: number) {
     location: original.location,
     salaryRange: original.salary_range ?? undefined,
     experienceLevel: original.experience_level ?? undefined,
-    deadline:
-      original.deadline instanceof Date
-        ? original.deadline.toISOString().split("T")[0]
-        : String(original.deadline).slice(0, 10),
+    deadline: String(deadlineRows[0]?.deadline ?? ""),
     status: "Draft",
     skills: skills.map((s) => s.skill_name),
     description: original.description,

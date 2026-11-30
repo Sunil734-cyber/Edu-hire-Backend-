@@ -36,3 +36,8 @@ Express.js + TypeScript + MySQL backend for the EduHire Institution & Teacher Hi
 - `GET /api/teachers/me`, `PUT /api/teachers/me`
 - `GET /api/jobs`, `GET /api/jobs/:id`, `POST /api/jobs/:id/apply`
 - `GET /api/teacher/applications`
+
+Open job postings are closed by the scheduled `closeExpiredJobPostings`
+function when their deadline is reached. Job reads and application submissions
+also reconcile expired postings, and submissions are rejected after the
+deadline.

@@ -1,6 +1,7 @@
 import { ResultSetHeader, RowDataPacket } from "mysql2";
 import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
+import { closeExpiredJobs } from "../jobs/job.service";
 import { getInstitutionIdForUser } from "../institutions/institution.service";
 import { getTeacherIdForUser } from "../teachers/teacher.service";
 
@@ -45,15 +46,20 @@ interface JobApplicantRow extends RowDataPacket {
 
 export async function applyToJob(teacherUserId: number, jobId: number) {
   const teacherId = await getTeacherIdForUser(teacherUserId);
+  await closeExpiredJobs();
 
   const [jobRows] = await pool.query<RowDataPacket[]>(
-    "SELECT id, status FROM jobs WHERE id = ? LIMIT 1",
+    "SELECT id, status, deadline > CURDATE() AS deadline_is_future FROM jobs WHERE id = ? LIMIT 1",
     [jobId]
   );
   if (jobRows.length === 0) {
     throw new AppError("Job posting not found", 404);
   }
-  if (jobRows[0].status !== "Open") {
+  if (
+    jobRows[0].status !== "Open" ||
+    Number(jobRows[0].deadline_is_future) !== 1
+  ) {
+    await closeExpiredJobs();
     throw new AppError("This job posting is not currently accepting applications", 400);
   }
 
@@ -66,9 +72,19 @@ export async function applyToJob(teacherUserId: number, jobId: number) {
   }
 
   const [result] = await pool.query<ResultSetHeader>(
-    "INSERT INTO applications (job_id, teacher_id, status) VALUES (?, ?, 'Submitted')",
-    [jobId, teacherId]
+    `INSERT INTO applications (job_id, teacher_id, status)
+     SELECT id, ?, 'Submitted'
+     FROM jobs
+     WHERE id = ? AND status = 'Open' AND deadline > CURDATE()`,
+    [teacherId, jobId]
   );
+  if (result.affectedRows === 0) {
+    await closeExpiredJobs();
+    throw new AppError(
+      "This job posting is not currently accepting applications",
+      400
+    );
+  }
 
   return {
     id: String(result.insertId),

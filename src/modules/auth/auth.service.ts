@@ -101,6 +101,9 @@ export async function createFirebaseSession(input: {
   role?: UserRole;
 }) {
   const identity = await verifyFirebaseIdToken(input.idToken);
+  if (identity.email !== identity.email.toLowerCase()) {
+    throw new AppError("Email address must use lowercase letters", 400);
+  }
   const normalizedEmail = identity.email.trim().toLowerCase();
 
   const [rows] = await pool.query<UserRow[]>(

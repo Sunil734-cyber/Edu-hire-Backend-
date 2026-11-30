@@ -4,29 +4,51 @@ import { verifyJWT } from "../../middleware/auth";
 import { requireRole } from "../../middleware/requireRole";
 import { validateBody } from "../../middleware/validate";
 import {
+  optionalEstablishedYear,
+  optionalPostalCode,
+  optionalProfileText,
+  optionalProfileTextOnly,
+  optionalProfileUrl,
+  profileEmailSchema,
+  profilePhoneSchema,
+  requiredProfileTextOnly,
+} from "../../utils/profileValidation";
+import {
   getMyInstitutionController,
   upsertMyInstitutionController,
 } from "./institution.controller";
 
 const institutionSchema = z.object({
-  institutionName: z.string().min(1),
-  institutionType: z.string().default("University"),
-  registrationId: z.string().optional(),
-  yearEstablished: z.string().optional(),
-  institutionSize: z.string().optional(),
-  officialEmail: z.string().email(),
-  phoneNumber: z.string().min(1),
-  website: z.string().optional(),
-  linkedinUrl: z.string().optional(),
-  contactPersonName: z.string().optional(),
-  contactPersonRole: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().min(1),
-  state: z.string().optional(),
-  postalCode: z.string().optional(),
-  country: z.string().min(1),
-  about: z.string().optional(),
-  departments: z.array(z.string()).default([]),
+  institutionName: requiredProfileTextOnly(150),
+  institutionType: z
+    .enum([
+      "University",
+      "College",
+      "K-12 School",
+      "Research Institute",
+      "Vocational / Training Center",
+      "EdTech Organization",
+      "Other",
+    ])
+    .default("University"),
+  registrationId: optionalProfileText(100),
+  yearEstablished: optionalEstablishedYear,
+  institutionSize: z
+    .enum(["", "1-50 employees", "51-200 employees", "201-1000", "1001-5000", "5000+"])
+    .default(""),
+  officialEmail: profileEmailSchema,
+  phoneNumber: profilePhoneSchema,
+  website: optionalProfileUrl,
+  linkedinUrl: optionalProfileUrl,
+  contactPersonName: optionalProfileTextOnly(100),
+  contactPersonRole: optionalProfileTextOnly(100),
+  address: optionalProfileText(250),
+  city: requiredProfileTextOnly(100),
+  state: optionalProfileTextOnly(100),
+  postalCode: optionalPostalCode,
+  country: requiredProfileTextOnly(100),
+  about: optionalProfileText(2000),
+  departments: z.array(requiredProfileTextOnly(100)).default([]),
   defaultWorkMode: z.enum(["On-site", "Hybrid", "Remote"]).default("On-site"),
   verifiedConfirmed: z.boolean().default(false),
 });

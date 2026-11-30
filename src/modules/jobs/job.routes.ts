@@ -4,6 +4,11 @@ import { optionalJWT, verifyJWT } from "../../middleware/auth";
 import { requireRole } from "../../middleware/requireRole";
 import { validateBody } from "../../middleware/validate";
 import {
+  isValidCalendarDate,
+  optionalJobTextOrNumber,
+  requiredJobText,
+} from "./jobValidation";
+import {
   createInstitutionJobController,
   deleteInstitutionJobController,
   duplicateInstitutionJobController,
@@ -16,8 +21,8 @@ import {
 } from "./job.controller";
 
 const jobSchema = z.object({
-  title: z.string().min(1),
-  department: z.string().min(1),
+  title: requiredJobText(255),
+  department: requiredJobText(150),
   employmentType: z
     .enum([
       "Full-time",
@@ -28,13 +33,13 @@ const jobSchema = z.object({
     ])
     .default("Full-time"),
   workMode: z.enum(["On-site", "Hybrid", "Remote"]).default("On-site"),
-  location: z.string().min(1),
-  salaryRange: z.string().optional(),
-  experienceLevel: z.string().optional(),
-  deadline: z.string().min(4),
+  location: requiredJobText(150),
+  salaryRange: optionalJobTextOrNumber(120),
+  experienceLevel: optionalJobTextOrNumber(80),
+  deadline: z.string().refine(isValidCalendarDate, "must be a valid date"),
   status: z.enum(["Open", "Paused", "Closed", "Draft"]).default("Open"),
-  skills: z.array(z.string()).default([]),
-  description: z.string().min(1),
+  skills: z.array(requiredJobText(100)).default([]),
+  description: requiredJobText(10000),
 });
 
 const statusSchema = z.object({

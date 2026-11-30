@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { verifyJWT } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
+import { profileEmailSchema } from "../../utils/profileValidation";
 import {
   loginController,
   meController,
@@ -10,13 +11,13 @@ import {
 } from "./auth.controller";
 
 const registerSchema = z.object({
-  email: z.string().email(),
+  email: profileEmailSchema,
   password: z.string().min(6),
   role: z.enum(["institution", "teacher"]),
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: profileEmailSchema,
   password: z.string().min(1),
 });
 
